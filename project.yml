@@ -47,6 +47,7 @@ targets:
     type: tool
     platform: macOS
     sources:
+      - path: Beacon/Diagnostics.swift
       - path: Beacon/Engine
         excludes:
           - "BroadcastEngine.swift"   # depends on Model/, not needed by the CLI

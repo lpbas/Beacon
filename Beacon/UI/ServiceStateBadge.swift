@@ -16,6 +16,8 @@ struct ServiceStateBadge: View {
                 Text(text)
                     .font(font)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
         }
         .help(text)
@@ -24,6 +26,7 @@ struct ServiceStateBadge: View {
     private var text: String {
         switch state {
         case .stopped: "Stopped"
+        case .delaying(let seconds): "Delaying for \(seconds) second\(seconds == 1 ? "" : "s")"
         case .resolving: "Resolving…"
         case .broadcasting: "Broadcasting"
         case .failed(let message): message
@@ -33,6 +36,7 @@ struct ServiceStateBadge: View {
     private var color: Color {
         switch state {
         case .stopped: .secondary
+        case .delaying: .orange
         case .resolving: .orange
         case .broadcasting: .green
         case .failed: .red

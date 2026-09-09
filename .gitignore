@@ -11,3 +11,6 @@ Beacon.xcodeproj/
 
 *.xcuserstate
 xcuserdata/
+
+# Local investigation notes; useful during debugging but not source.
+notes/

@@ -8,6 +8,8 @@ enum WindowID {
 
 @main
 struct BeaconApp: App {
+    @NSApplicationDelegateAdaptor(BeaconAppDelegate.self) private var appDelegate
+
     @State private var store: Store
     @State private var engine: BroadcastEngine
     @State private var router = AppRouter()
@@ -19,8 +21,12 @@ struct BeaconApp: App {
     init() {
         BeaconLog.app.notice("Beacon launching")
         let store = Store()
+        let engine = BroadcastEngine(store: store)
         _store = State(initialValue: store)
-        _engine = State(initialValue: BroadcastEngine(store: store))
+        _engine = State(initialValue: engine)
+        BeaconAppDelegate.onDidFinishLaunching = { launchedAsLoginItem in
+            engine.scheduleStartOnLaunch(launchedAsLoginItem: launchedAsLoginItem)
+        }
     }
 
     var body: some Scene {

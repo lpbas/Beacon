@@ -96,6 +96,16 @@ service types in Settings.
   metadata as the original service.
 - Registrations are withdrawn automatically when Beacon quits.
 
+## Known limitations
+
+Beacon only re-broadcasts Bonjour/mDNS advertisements. It does not proxy,
+forward, or rewrite the actual application traffic for a service after discovery.
+For example, HomeKit camera live view uses RTP/SRTP streams that are negotiated
+after the HomeKit bridge is discovered. If those streams cannot pass through the
+container network, try host networking or a Homebridge camera plugin
+address/interface override. Otherwise, run the bridge on a host with direct LAN
+networking.
+
 Settings and the whitelist are stored as JSON in
 `~/Library/Application Support/Beacon/` (`settings.json` and `whitelist.json`).
 

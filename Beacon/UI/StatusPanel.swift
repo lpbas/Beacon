@@ -65,6 +65,9 @@ struct StatusPanel: View {
         if broadcasting > 0 {
             return errors > 0 ? "\(broadcasting) broadcasting, \(errors) failed" : "\(broadcasting) broadcasting"
         }
+        if let seconds = engine.startupDelaySecondsRemaining {
+            return "Delaying for \(seconds) second\(seconds == 1 ? "" : "s")"
+        }
         if errors > 0 { return errors == 1 ? "1 failed" : "\(errors) failed" }
         if engine.isAnyActive { return "Starting…" }
         return enabledEntries.isEmpty ? "No services" : "Idle"

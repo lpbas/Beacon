@@ -6,6 +6,7 @@ import OSLog
 /// Per-service lifecycle state shown in the UI.
 enum ServiceRunState: Equatable {
     case stopped
+    case delaying(secondsRemaining: Int)
     case resolving
     case broadcasting(serviceType: String, host: String, port: UInt16)
     case failed(String)
@@ -30,6 +31,8 @@ final class BroadcastEngine {
     @ObservationIgnored private var active: [WhitelistEntry.ID: ActiveRegistration] = [:]
     @ObservationIgnored private var resolveTasks: [WhitelistEntry.ID: Task<Void, Never>] = [:]
     @ObservationIgnored private var resolveTaskGenerations: [WhitelistEntry.ID: Int] = [:]
+    @ObservationIgnored private var startOnLaunchTask: Task<Void, Never>?
+    @ObservationIgnored private var delayedStartupIDs: Set<WhitelistEntry.ID> = []
     @ObservationIgnored private var refreshTimer: Timer?
     @ObservationIgnored private let pathMonitor = NWPathMonitor()
     @ObservationIgnored private var lastPathStatus: NWPath.Status?
@@ -58,17 +61,6 @@ final class BroadcastEngine {
         startPathMonitor()
         reconfigureAutoRefresh()
         BeaconLog.engine.notice("Broadcast engine initialized")
-
-        if store.settings.startBroadcastingOnLaunch {
-            let delay = store.settings.startDelaySeconds
-            if BeaconLog.isVerboseEnabled {
-                BeaconLog.engine.info("Start on launch enabled with \(delay, privacy: .public) second delay")
-            }
-            Task { @MainActor in
-                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-                self.startAll()
-            }
-        }
     }
 
     // MARK: - Queries
@@ -93,6 +85,14 @@ final class BroadcastEngine {
 
     var hasErrors: Bool { errorCount > 0 }
 
+    var startupDelaySecondsRemaining: Int? {
+        states.values.compactMap { state in
+            if case .delaying(let seconds) = state { return seconds }
+            return nil
+        }
+        .max()
+    }
+
     /// Names Beacon is currently advertising, used to flag our own re-broadcasts
     /// in Discovery so they are not whitelisted by mistake.
     var broadcastedNames: Set<String> { Set(broadcastNames.values) }
@@ -103,6 +103,7 @@ final class BroadcastEngine {
         if BeaconLog.isVerboseEnabled {
             BeaconLog.engine.info("Starting \(entry.instanceName, privacy: .private)")
         }
+        delayedStartupIDs.remove(entry.id)
         desiredRunning.insert(entry.id)
         setState(.resolving, for: entry.id)
         scheduleResolveTask(for: entry, purpose: .start)
@@ -113,6 +114,7 @@ final class BroadcastEngine {
             let name = store.entries.first { $0.id == id }?.instanceName ?? "unknown"
             BeaconLog.engine.info("Stopping \(name, privacy: .private)")
         }
+        delayedStartupIDs.remove(id)
         desiredRunning.remove(id)
         cancelResolveTask(for: id)
         active[id]?.registrar.stop()
@@ -129,7 +131,9 @@ final class BroadcastEngine {
         if BeaconLog.isVerboseEnabled {
             BeaconLog.engine.info("Starting all enabled services")
         }
-        for entry in store.entries where entry.isEnabled && !desiredRunning.contains(entry.id) {
+        let delayedIDs = delayedStartupIDs
+        cancelStartOnLaunchDelay(clearStates: false)
+        for entry in store.entries where entry.isEnabled && (!desiredRunning.contains(entry.id) || delayedIDs.contains(entry.id)) {
             start(entry)
         }
     }
@@ -138,7 +142,48 @@ final class BroadcastEngine {
         if BeaconLog.isVerboseEnabled {
             BeaconLog.engine.info("Stopping all running services")
         }
+        cancelStartOnLaunchDelay(clearStates: true)
         for id in Array(desiredRunning) { stop(id) }
+    }
+
+    func scheduleStartOnLaunch(launchedAsLoginItem: Bool) {
+        guard startOnLaunchTask == nil else { return }
+        guard store.settings.startBroadcastingOnLaunch else { return }
+
+        let delay = store.settings.startDelaySeconds
+        if BeaconLog.isVerboseEnabled {
+            BeaconLog.engine.info("Start on launch enabled with \(delay, privacy: .public) second delay; login item: \(launchedAsLoginItem, privacy: .public)")
+        }
+
+        guard delay > 0 else {
+            startAll()
+            return
+        }
+
+        let delayedEntries = store.entries.filter(\.isEnabled)
+        guard !delayedEntries.isEmpty else { return }
+        delayedStartupIDs = Set(delayedEntries.map(\.id))
+        for entry in delayedEntries {
+            desiredRunning.insert(entry.id)
+        }
+        updateStartupDelayStates(secondsRemaining: delay)
+
+        startOnLaunchTask = Task { @MainActor [weak self] in
+            var remaining = delay
+            while remaining > 0 {
+                self?.updateStartupDelayStates(secondsRemaining: remaining)
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                remaining -= 1
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.startOnLaunchTask = nil
+            guard self.store.settings.startBroadcastingOnLaunch else {
+                self.cancelStartOnLaunchDelay(clearStates: true)
+                return
+            }
+            self.startDelayedStartupEntries()
+        }
     }
 
     // MARK: - Resolve + register
@@ -343,5 +388,40 @@ final class BroadcastEngine {
 
     private func setState(_ state: ServiceRunState, for id: WhitelistEntry.ID) {
         states[id] = state
+    }
+
+    private func updateStartupDelayStates(secondsRemaining: Int) {
+        for id in Array(delayedStartupIDs) {
+            guard desiredRunning.contains(id),
+                  store.entries.contains(where: { $0.id == id && $0.isEnabled }) else {
+                delayedStartupIDs.remove(id)
+                continue
+            }
+            setState(.delaying(secondsRemaining: max(1, secondsRemaining)), for: id)
+        }
+    }
+
+    private func startDelayedStartupEntries() {
+        let ids = delayedStartupIDs
+        delayedStartupIDs.removeAll()
+        guard !ids.isEmpty else { return }
+
+        for entry in store.entries where entry.isEnabled && ids.contains(entry.id) && desiredRunning.contains(entry.id) {
+            setState(.resolving, for: entry.id)
+            scheduleResolveTask(for: entry, purpose: .start)
+        }
+    }
+
+    private func cancelStartOnLaunchDelay(clearStates: Bool) {
+        startOnLaunchTask?.cancel()
+        startOnLaunchTask = nil
+        let ids = delayedStartupIDs
+        delayedStartupIDs.removeAll()
+        guard clearStates else { return }
+        for id in ids {
+            if case .delaying = states[id] {
+                setState(.stopped, for: id)
+            }
+        }
     }
 }
