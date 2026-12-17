@@ -21,6 +21,7 @@ struct BeaconApp: App {
     init() {
         BeaconLog.app.notice("Beacon launching")
         let store = Store()
+        LegacyCleanup.removePrivilegedBroadcasterLeftovers(stateDirectory: store.stateDirectory)
         let engine = BroadcastEngine(store: store)
         _store = State(initialValue: store)
         _engine = State(initialValue: engine)

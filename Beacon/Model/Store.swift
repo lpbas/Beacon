@@ -22,6 +22,9 @@ final class Store {
     @ObservationIgnored private let settingsURL: URL
     @ObservationIgnored private let entriesURL: URL
 
+    /// The folder holding `settings.json` and `whitelist.json`.
+    var stateDirectory: URL { directory }
+
     /// - Parameter directory: where the JSON files live. Defaults to
     ///   `~/Library/Application Support/Beacon`; tests pass a temporary folder.
     init(directory: URL? = nil) {

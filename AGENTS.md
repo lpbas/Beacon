@@ -20,6 +20,9 @@ Beacon is intentionally small and native:
 
 - `Beacon/BeaconApp.swift`: app entry point, menu bar extra, main window scene,
   and shared observable object setup.
+- `Beacon/LegacyCleanup.swift`: removes leftovers of the abandoned
+  privileged-broadcaster LaunchDaemon experiment at launch. Do not reintroduce
+  a daemon or Local Network permission probe.
 - `Beacon/Engine/`: DNS-SD wrappers and runtime broadcasting orchestration.
 - `Beacon/Model/`: persisted settings, whitelist entries, service type catalog,
   and JSON store.
