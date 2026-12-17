@@ -70,6 +70,9 @@ struct SettingsView: View {
                     Text("10 minutes").tag(600)
                 }
                 .help("Wait before auto-starting, useful so Docker/containers finish booting first.")
+                Text("At login, Beacon waits at least \(BroadcastEngine.minimumLoginStartDelay) seconds and for the network before using the local network. Services that aren’t available yet keep retrying until they appear.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Maintenance") {

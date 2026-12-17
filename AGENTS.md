@@ -86,6 +86,27 @@ The engine resolves each entry by trying the entry's `preferredServiceType`
 first, then the selected service types from settings. On a successful resolve it
 records the last host, port, service type, and date back into the store.
 
+A started service keeps retrying until it broadcasts or the user stops it.
+Resolve and register failures move it to `.waiting` (orange, not an error) and
+retry after 15 s, 30 s, then every 60 s; success resets the backoff, and a
+network-path change to satisfied retries waiting services immediately. The id
+stays in `desiredRunning` while waiting. Only errors retrying cannot fix
+(`DNSServiceErrorType.isPermanent`) become `.failed`. Retries go through
+`scheduleResolveTask` and its generation counter, so `stop` cancels them.
+Treat a failure as Local Network denial only on a real
+`kDNSServiceErr_PolicyDenied`; timeouts mean the service isn't there yet.
+
+Nothing may touch the local network at launch. `scheduleStartOnLaunch` keeps
+`isLaunchSettled` false until the start delay (at least
+`BroadcastEngine.minimumLoginStartDelay` seconds at login) has passed and
+`NWPathMonitor` reports satisfied; Discovery does not browse until then. Do not
+add Local Network permission probes: a probe at login is what shows the macOS
+alert while the system is not ready.
+
+The engine takes its resolver, registrar factory and retry sleeper through the
+protocols in `Engine/EngineDependencies.swift`, so `BeaconTests` can drive it
+without real mDNS.
+
 `ServiceBrowser`, `ServiceResolver`, and `ServiceRegistrar` each own DNS-SD refs
 and dispatch queues. Be careful with lifetime management: callbacks use retained
 contexts, refs are deallocated on the queue used by callbacks, and continuations
@@ -178,9 +199,16 @@ beacon-selftest register "Test Service" _http._tcp 8080
 beacon-selftest mirror "My Service" _hap._tcp
 ```
 
-There is no dedicated automated test suite in the repo today. For engine work,
-use the self-test CLI and compare against the system `dns-sd` tool where useful.
-For UI work, build the app and manually exercise the affected screen.
+Run the engine unit tests (not hosted by the app, so they never touch your real
+settings or the network):
+
+```bash
+xcodebuild -project Beacon.xcodeproj -scheme BeaconTests -destination 'platform=macOS,arch=arm64' test
+```
+
+For DNS-SD work, also use the self-test CLI and compare against the system
+`dns-sd` tool. For UI work, build the app and manually exercise the affected
+screen.
 
 ## Diagnostics
 
@@ -212,6 +240,15 @@ scripts/release.sh 1.0.0
 The script regenerates the Xcode project, builds Release with Developer ID and
 hardened runtime, verifies the signature, creates a DMG under `dist/`, and
 notarizes/staples when the configured notary profile exists.
+
+macOS Local Network privacy identifies the app partly by its main executable's
+Mach-O UUID, so every release must get a new one. Never add `-no_uuid` or a fixed
+UUID to the linker flags. The script prints the UUID; compare it with the
+previous release:
+
+```bash
+dwarfdump --uuid build/Build/Products/Release/Beacon.app/Contents/MacOS/Beacon
+```
 
 ## Development Guidelines
 

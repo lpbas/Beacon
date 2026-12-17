@@ -15,7 +15,7 @@ final class ServiceRegistrar {
         /// Registered. `name` is the final instance name (the daemon may rename
         /// on conflict).
         case registered(name: String)
-        case failed(String)
+        case failed(String, code: DNSServiceErrorType)
     }
 
     private(set) var state: State = .idle
@@ -56,7 +56,7 @@ final class ServiceRegistrar {
                     registrar.set(.registered(name: finalName))
                 } else {
                     BeaconLog.registrar.error("Register reply failed for \(finalName, privacy: .private): \(DNSSDError.message(for: errorCode), privacy: .public)")
-                    registrar.set(.failed(DNSSDError(code: errorCode, context: "Register reply").localizedDescription))
+                    registrar.set(.failed(DNSSDError(code: errorCode, context: "Register reply").localizedDescription, code: errorCode))
                 }
             }
         }
@@ -82,7 +82,7 @@ final class ServiceRegistrar {
             self.context = nil
             Unmanaged<ServiceRegistrar>.fromOpaque(context).release()
             BeaconLog.registrar.error("DNSServiceRegister failed for \(name, privacy: .private) as \(type, privacy: .public): \(DNSSDError.message(for: err), privacy: .public)")
-            set(.failed(DNSSDError(code: err, context: "DNSServiceRegister(\(name))").localizedDescription))
+            set(.failed(DNSSDError(code: err, context: "DNSServiceRegister(\(name))").localizedDescription, code: err))
             return
         }
         self.ref = ref

@@ -29,6 +29,10 @@ struct StatusPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
+            if engine.isLocalNetworkDenied {
+                localNetworkBanner
+                Divider()
+            }
             if enabledEntries.isEmpty {
                 emptyState
             } else {
@@ -69,8 +73,26 @@ struct StatusPanel: View {
             return "Delaying for \(seconds) second\(seconds == 1 ? "" : "s")"
         }
         if errors > 0 { return errors == 1 ? "1 failed" : "\(errors) failed" }
+        let waiting = engine.waitingCount
+        if waiting > 0 { return "Waiting for \(waiting) service\(waiting == 1 ? "" : "s")" }
         if engine.isAnyActive { return "Starting…" }
         return enabledEntries.isEmpty ? "No services" : "Idle"
+    }
+
+    // MARK: - Local Network access
+
+    private var localNetworkBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            Text("Local Network access is off for Beacon. Beacon keeps retrying.")
+                .font(.system(size: 12))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("Open System Settings", action: LocalNetworkSettings.open)
+                .controlSize(.small)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
     }
 
     // MARK: - Service list

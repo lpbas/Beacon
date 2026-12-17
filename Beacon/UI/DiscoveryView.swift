@@ -46,6 +46,7 @@ struct DiscoveryView: View {
             isScanning = false
         }
         .onChange(of: store.settings.discoveryServiceTypes) { _, _ in restart() }
+        .onChange(of: engine.isLaunchSettled) { _, _ in restart() }
         .onChange(of: selection) { _, _ in resolveSelection() }
     }
 
@@ -72,7 +73,18 @@ struct DiscoveryView: View {
 
     @ViewBuilder
     private var content: some View {
-        if browser.services.isEmpty {
+        if !engine.isLaunchSettled {
+            // Keeps a window restored at login from browsing before the start
+            // delay has passed and the network is up.
+            ContentUnavailableView {
+                Label("Waiting for startup to finish", systemImage: "hourglass")
+            } description: {
+                Text("Discovery starts after the start delay, once the network is up.")
+            } actions: {
+                Button("Browse Now") { engine.settleLaunchNow() }
+            }
+            .frame(maxHeight: .infinity)
+        } else if browser.services.isEmpty {
             ContentUnavailableView {
                 Label(isScanning ? "Searching the local network…" : "No services found",
                       systemImage: "dot.radiowaves.left.and.right")
@@ -180,6 +192,10 @@ struct DiscoveryView: View {
 
     private func restart() {
         selection = nil
+        guard engine.isLaunchSettled else {
+            browser.stop()
+            return
+        }
         let types = store.settings.discoveryServiceTypes
         browser.start(types: types)
         // Show the scan spinner briefly; the browse itself keeps running live.

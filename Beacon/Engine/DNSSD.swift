@@ -33,6 +33,9 @@ struct DNSSDError: LocalizedError {
         case kDNSServiceErr_NoAuth: return "No authentication"
         case kDNSServiceErr_NoSuchKey: return "No such key"
         case kDNSServiceErr_Timeout: return "Timed out"
+        case kDNSServiceErr_ServiceNotRunning: return "mDNSResponder not running"
+        case kDNSServiceErr_DefunctConnection: return "Connection to mDNSResponder lost"
+        case kDNSServiceErr_PolicyDenied: return "Local Network access denied"
         default: return "Error \(code)"
         }
     }
@@ -41,6 +44,23 @@ struct DNSSDError: LocalizedError {
 extension DNSServiceErrorType {
     /// `true` when this is `kDNSServiceErr_NoError`.
     var isOK: Bool { Int(self) == kDNSServiceErr_NoError }
+
+    /// `true` only when macOS Local Network privacy blocked the operation.
+    var isPolicyDenied: Bool { Int(self) == kDNSServiceErr_PolicyDenied }
+
+    /// Errors caused by the request itself, which retrying cannot fix.
+    var isPermanent: Bool {
+        switch Int(self) {
+        case kDNSServiceErr_BadParam,
+             kDNSServiceErr_BadFlags,
+             kDNSServiceErr_Invalid,
+             kDNSServiceErr_Unsupported,
+             kDNSServiceErr_BadInterfaceIndex:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 /// Helpers for encoding/decoding the on-the-wire DNS-SD TXT record format

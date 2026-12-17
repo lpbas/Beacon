@@ -50,6 +50,11 @@ if codesign -d --entitlements - "$APP/Contents/MacOS/Beacon" 2>/dev/null | grep 
   exit 1
 fi
 
+# Local Network privacy keys on the executable's Mach-O UUID; each release
+# must have a new one.
+echo "▶︎ Executable UUID:"
+dwarfdump --uuid "$APP/Contents/MacOS/Beacon"
+
 echo "▶︎ Building DMG…"
 rm -rf dist && mkdir -p dist/dmgroot
 cp -R "$APP" dist/dmgroot/

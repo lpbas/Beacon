@@ -43,6 +43,28 @@ targets:
           CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
           ENABLE_DEBUG_DYLIB: NO
 
+  BeaconTests:
+    type: bundle.unit-test
+    platform: macOS
+    # Not hosted by the app, so tests never load the user's real settings or
+    # broadcast anything. Compiles the engine and model sources directly.
+    sources:
+      - path: Beacon/Diagnostics.swift
+      - path: Beacon/Engine
+      - path: Beacon/Model
+      - path: BeaconTests
+    dependencies:
+      - sdk: SwiftUI.framework   # Store uses SwiftUI's IndexSet collection helpers
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lplaboratories.beacon.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: NO
+    scheme:
+      testTargets:
+        - BeaconTests
+
   beacon-selftest:
     type: tool
     platform: macOS

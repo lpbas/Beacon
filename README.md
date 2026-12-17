@@ -49,6 +49,15 @@ on the underlying issue: https://github.com/orbstack/orbstack/issues/342
 4. The first time Beacon uses the network, macOS asks for Local Network access.
    Allow it, otherwise discovery and broadcasting will not work.
 
+When launched at login, Beacon does not touch the local network until the start
+delay (at least 30 seconds) has passed and the network is up. A service you start
+keeps retrying (after 15 s, 30 s, then every 60 s) until it appears, so a
+container that takes minutes to boot is picked up without any clicks. If Local
+Network access is off, the menu shows a button that opens the right System
+Settings pane, and Beacon resumes on its own once access is allowed. Keep only one
+copy of Beacon on the Mac, since macOS tracks this permission per executable and
+extra copies can confuse it.
+
 ## Usage
 
 1. Open the menu bar icon and choose Discover, or open the main window and select

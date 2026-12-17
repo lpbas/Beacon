@@ -22,15 +22,12 @@ final class Store {
     @ObservationIgnored private let settingsURL: URL
     @ObservationIgnored private let entriesURL: URL
 
-    init() {
-        let base = (try? FileManager.default.url(for: .applicationSupportDirectory,
-                                                 in: .userDomainMask,
-                                                 appropriateFor: nil,
-                                                 create: true))
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        let dir = base.appendingPathComponent("Beacon", isDirectory: true)
+    /// - Parameter directory: where the JSON files live. Defaults to
+    ///   `~/Library/Application Support/Beacon`; tests pass a temporary folder.
+    init(directory: URL? = nil) {
+        let dir = directory ?? Self.defaultDirectory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        directory = dir
+        self.directory = dir
         settingsURL = dir.appendingPathComponent("settings.json")
         entriesURL = dir.appendingPathComponent("whitelist.json")
 
@@ -38,6 +35,15 @@ final class Store {
         entries = Self.load([WhitelistEntry].self, from: entriesURL) ?? []
         BeaconLog.setVerboseLogging(settings.verboseLogging, announce: false)
         BeaconLog.store.notice("Loaded settings and \(self.entries.count, privacy: .public) whitelist entries")
+    }
+
+    private static var defaultDirectory: URL {
+        let base = (try? FileManager.default.url(for: .applicationSupportDirectory,
+                                                 in: .userDomainMask,
+                                                 appropriateFor: nil,
+                                                 create: true))
+            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
+        return base.appendingPathComponent("Beacon", isDirectory: true)
     }
 
     // MARK: - Entry mutations
