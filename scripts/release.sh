@@ -35,18 +35,25 @@ DMG="dist/Beacon-${VERSION}.dmg"
 echo "▶︎ Generating project…"
 xcodegen generate >/dev/null
 
+# Strip debug symbols from the app: they contain the build machine's file paths.
+# The dSYM next to the app keeps them for crash reports.
 echo "▶︎ Building Release (Developer ID, hardened runtime)…"
 xcodebuild -project Beacon.xcodeproj -scheme Beacon -configuration Release \
   -destination 'platform=macOS' -derivedDataPath build \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$SIGN_ID" DEVELOPMENT_TEAM="$TEAM" \
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO ENABLE_DEBUG_DYLIB=NO \
   OTHER_CODE_SIGN_FLAGS="--timestamp" ENABLE_HARDENED_RUNTIME=YES \
+  DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES STRIP_STYLE=debugging \
   clean build >/dev/null
 
 echo "▶︎ Verifying signature…"
 codesign --verify --deep --strict --verbose=2 "$APP"
 if codesign -d --entitlements - "$APP/Contents/MacOS/Beacon" 2>/dev/null | grep -q "com.apple.security.get-task-allow"; then
   echo "Release build contains com.apple.security.get-task-allow; refusing to notarize."
+  exit 1
+fi
+if LC_ALL=C grep -rqaF "$HOME" "$APP"; then
+  echo "Release build contains paths from your home folder; refusing to package."
   exit 1
 fi
 
