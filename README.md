@@ -44,7 +44,9 @@ on the underlying issue: https://github.com/orbstack/orbstack/issues/342
 ## Installation
 
 1. Download `Beacon-x.y.z.dmg` from the Releases page.
-2. Open the DMG and drag Beacon into your Applications folder.
+2. Open the DMG and drag Beacon into your Applications folder (`/Applications` on
+   the startup disk). From another drive, macOS may ask for Local Network access
+   again after every restart, and nothing is broadcast until you allow it.
 3. Launch Beacon. Its icon appears in the menu bar.
 4. The first time Beacon uses the network, macOS asks for Local Network access.
    Allow it, otherwise discovery and broadcasting will not work.

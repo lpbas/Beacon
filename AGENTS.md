@@ -106,6 +106,13 @@ Nothing may touch the local network at launch. `scheduleStartOnLaunch` keeps
 add Local Network permission probes: a probe at login is what shows the macOS
 alert while the system is not ready.
 
+`InstallLocation` compares the app's volume with that of `/Applications`. On
+another volume, macOS can drop the Local Network permission at boot, so the Status
+panel and Settings show a dismissible warning. Unknown means no warning. After a
+move, `SMAppService.mainApp.status` still says `.enabled`, so `LoginItem` records
+the app path at registration and `LoginItemRepair` decides when to register again.
+It never overrides `.requiresApproval` (turned off by the user).
+
 The engine takes its resolver, registrar factory and retry sleeper through the
 protocols in `Engine/EngineDependencies.swift`, so `BeaconTests` can drive it
 without real mDNS.

@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var loginError: String?
     @State private var importMessage: String?
     @State private var newType = ""
+    @AppStorage(InstallLocationDefaults.warningDismissed) private var installWarningDismissed = false
 
     // Hidden "Crispy" easter egg, unlocked from the About screen.
     @AppStorage(CrispyDefaults.unlocked) private var crispyUnlocked = false
@@ -18,6 +19,10 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var store = store
         Form {
+            if InstallLocation.current == .otherVolume, !installWarningDismissed {
+                Section { InstallLocationWarning() }
+            }
+
             Section("Service Groups") {
                 Text("Choose which service types Beacon scans for discovery and tries when resolving.")
                     .font(.caption).foregroundStyle(.secondary)

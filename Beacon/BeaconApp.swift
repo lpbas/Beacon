@@ -27,6 +27,10 @@ struct BeaconApp: App {
         _engine = State(initialValue: engine)
         BeaconAppDelegate.onDidFinishLaunching = { launchedAsLoginItem in
             engine.scheduleStartOnLaunch(launchedAsLoginItem: launchedAsLoginItem)
+            if InstallLocation.current == .otherVolume {
+                BeaconLog.app.notice("Beacon is running from a different volume than /Applications")
+            }
+            LoginItem.repairIfMoved(wantsLaunchAtLogin: store.settings.launchAtLogin)
         }
     }
 

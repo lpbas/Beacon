@@ -8,6 +8,7 @@ struct StatusPanel: View {
     @Environment(BroadcastEngine.self) private var engine
     @Environment(AppRouter.self) private var router
     @Environment(\.openWindow) private var openWindow
+    @AppStorage(InstallLocationDefaults.warningDismissed) private var installWarningDismissed = false
 
     /// Fixed row height so the list can be sized deterministically. A bare
     /// ScrollView collapses to zero height in the self-sizing menu bar window,
@@ -29,6 +30,12 @@ struct StatusPanel: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             Divider()
+            if InstallLocation.current == .otherVolume, !installWarningDismissed {
+                InstallLocationWarning()
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                Divider()
+            }
             if engine.isLocalNetworkDenied {
                 localNetworkBanner
                 Divider()
