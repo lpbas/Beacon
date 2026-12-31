@@ -39,7 +39,8 @@ on the underlying issue: https://github.com/orbstack/orbstack/issues/342
 
 ## Requirements
 
-- macOS 14 (Sonoma) or later.
+- macOS 14 (Sonoma) or later, on a Mac with Apple silicon. Need Intel support?
+  [Open an issue](https://github.com/lpbas/Beacon/issues).
 
 ## Installation
 
